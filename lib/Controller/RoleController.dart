@@ -115,7 +115,7 @@ class RoleController extends GetxController{
     }
     _userSub = _db.collection("users").doc(uid).snapshots().listen((snap){
       final data = snap.data();
-      if(data==null){
+      if(data!=null){
         _authController.userRole.value =
             UserRole.fromString(data?['role']?.toString());
         verificationStatus.value =

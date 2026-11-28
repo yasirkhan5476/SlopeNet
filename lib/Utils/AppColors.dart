@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:flutter/material.dart';
+
 class Appcolors {
   static final Color BlueColor = Color(0xFF071725);
   static final Color loadingbarColor = Color(0xff10B981);
@@ -12,6 +14,8 @@ class Appcolors {
   static final Color bottomColor = Color(0xFF00E676);
   static final Color MapScreendowncolor = Color(0xFF101620);
   static final Color SlopeCardcolor = Color(0xFF182230);
+  static final Color Amber = Colors.amber;
+  static final Color Softcolor = Color(0xFF22C55E);
 
   static  Color background = Color(0xFFF8FAFC);
   static  Color colorF3F7FF = Color(0xFFF8FAFC);
@@ -33,4 +37,5 @@ class Appcolors {
   // Destructive / Delete Accents (Softer Coral Red)
   static const Color colorFFE9EA = Color(0xFFFEF2F2);
   static const Color softRed = Color(0xFFEF4444);
+
 }

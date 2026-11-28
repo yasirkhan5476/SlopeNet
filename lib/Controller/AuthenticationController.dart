@@ -7,6 +7,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:slope_net/Screen/Auth/Login_Screen.dart';
 import 'package:slope_net/Screen/Auth/VerifyEmailScreen.dart';
 import 'package:slope_net/Screen/RootScreen.dart';
+import 'package:slope_net/Services/LocalStorage/LocalStoargeInstance.dart';
+import 'package:slope_net/Services/LocalStorage/LocalstorageKey.dart';
 
 enum UserRole {
   traveler,
@@ -85,6 +87,23 @@ class Authenticationcontroller extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _auth.idTokenChanges().listen((User? user) async {
+      if (user != null) {
+        try {
+          final String? token = await user.getIdToken();
+          if (token != null && token.isNotEmpty) {
+            LocalStorageInstance.savedata(
+              key: LocalStorageKey.accessToken,
+              dataToSave: token,
+            );
+          }
+        } catch (e) {
+          debugPrint('Token refresh skipped (offline/network): $e');
+        }
+      } else {
+        LocalStorageInstance.deletedate(key: LocalStorageKey.accessToken);
+      }
+    });
     _initAuthListener();
   }
 
@@ -107,6 +126,7 @@ class Authenticationcontroller extends GetxController {
       if (user != null) {
         emailVerified.value = user.emailVerified;
         userEmail.value = user.email ?? '';
+        userName.value = user.displayName ?? user.email?.split('@').first ?? 'Traveler';
         try {
           await _ensureUserDocument(user);
         } catch (e) {
@@ -164,9 +184,6 @@ class Authenticationcontroller extends GetxController {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 1. SIGN UP WITH EMAIL + SEND VERIFICATION LINK
-  // ---------------------------------------------------------------------------
   Future<void> signUpWithEmail({
     required String fullName,
     required String email,
@@ -215,9 +232,6 @@ class Authenticationcontroller extends GetxController {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 2. LOGIN WITH EMAIL & PASSWORD
-  // ---------------------------------------------------------------------------
   Future<void> loginWithEmail({
     required String email,
     required String password,
@@ -238,11 +252,17 @@ class Authenticationcontroller extends GetxController {
       User? user = credential.user;
       if (user == null) return;
 
-      await user.reload();
-      user = _auth.currentUser;
+      try {
+        await user.reload();
+        user = _auth.currentUser;
+      } catch (_) {}
       if (user == null) return;
 
-      await _ensureUserDocument(user);
+      try {
+        await _ensureUserDocument(user);
+      } catch (e) {
+        debugPrint('Firestore profile sync skipped: $e');
+      }
 
       if (!user.emailVerified) {
         Get.offAll(() => VerifyEmailScreen());
@@ -259,9 +279,6 @@ class Authenticationcontroller extends GetxController {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 3. GOOGLE SIGN-IN (Emails from Google are already verified)
-  // ---------------------------------------------------------------------------
   Future<void> signInWithGoogle() async {
     try {
       isLoading.value = true;
@@ -278,7 +295,11 @@ class Authenticationcontroller extends GetxController {
       final user = userCredential.user;
 
       if (user != null) {
-        await _ensureUserDocument(user);
+        try {
+          await _ensureUserDocument(user);
+        } catch (e) {
+          debugPrint('Firestore profile sync skipped: $e');
+        }
         Get.offAll(() => RootScreen());
       }
     } on GoogleSignInException catch (e) {
@@ -294,9 +315,6 @@ class Authenticationcontroller extends GetxController {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 4. CHECK EMAIL VERIFICATION STATUS & RESEND LINK
-  // ---------------------------------------------------------------------------
   Future<void> checkEmailVerified({bool silent = false}) async {
     try {
       if (!silent) isLoading.value = true;
@@ -370,9 +388,6 @@ class Authenticationcontroller extends GetxController {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // 5. FORGOT PASSWORD
-  // ---------------------------------------------------------------------------
   Future<void> sendPasswordResetEmail(String email) async {
     if (email.trim().isEmpty) {
       _showError('Please enter your email address.');
@@ -396,9 +411,6 @@ class Authenticationcontroller extends GetxController {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // 6. SPLASH SESSION ROUTING & LOGOUT
-  // ---------------------------------------------------------------------------
   Future<void> routeBySavedSession({required Widget fallbackScreen}) async {
     if (_hasRoutedInitialSession) return;
 
@@ -410,8 +422,12 @@ class Authenticationcontroller extends GetxController {
 
     User? user = _auth.currentUser;
     if (user != null) {
-      await user.reload();
-      user = _auth.currentUser;
+      try {
+        await user.reload();
+        user = _auth.currentUser;
+      } catch (e) {
+        debugPrint('Session reload skipped (offline): $e');
+      }
 
       if (user != null && !user.emailVerified) {
         Get.offAll(() => VerifyEmailScreen());
@@ -441,6 +457,7 @@ class Authenticationcontroller extends GetxController {
         await _googleSignIn.signOut().catchError((_) {});
       }
       await _auth.signOut();
+      LocalStorageInstance.deletedate(key: LocalStorageKey.accessToken);
 
       _hasRoutedInitialSession = false;
       _resendTimer?.cancel();
@@ -478,7 +495,7 @@ class Authenticationcontroller extends GetxController {
       'Notice',
       message,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.redAccent.withOpacity(0.9),
+      backgroundColor: Colors.redAccent.withValues(alpha: 0.9),
       colorText: Colors.white,
     );
   }
